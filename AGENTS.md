@@ -42,9 +42,11 @@ restrict which combinations of constraints are valid.
 [relations.py](src/ga4gh/cat_vrs/relations.py) defines the relation codes,
 system URIs, and reusable `MappableConcept` constants used by recipe validators.
 
-[metadata.py](src/ga4gh/cat_vrs/metadata.py) supplies `CatVRSMetadataMixin`.
-[version.py](src/ga4gh/cat_vrs/version.py) defines the specification version
-(`CATVRS_VERSION`). The installed Python package has its own `__version__`.
+[`CatVRSMetadataMixin`](src/ga4gh/cat_vrs/metadata.py) supplies the product
+name (`cat-vrs`) and specification version used to build model schema IDs.
+`CATVRS_VERSION` in [version.py](src/ga4gh/cat_vrs/version.py) must match
+the version in the `$id` of the pinned `json/CategoricalVariant` schema.
+The installed Python package has its own `__version__`.
 
 Cat-VRS builds on `ga4gh.core` and `ga4gh.vrs`. Check those packages for
 existing types before defining new ones. See [pyproject.toml](pyproject.toml)
