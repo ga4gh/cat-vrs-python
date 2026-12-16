@@ -36,10 +36,8 @@ The two model modules follow the upstream schema definitions.
 | `models.py` | `cat-vrs-source.yaml` |
 | `recipes.py` | `recipes-source.yaml` |
 
-`models.py` defines `CategoricalVariant`, the `Constraint` root model, and
-individual constraint types. Recipes subclass `CategoricalVariant` and
+Recipes subclass `CategoricalVariant` and
 restrict which combinations of constraints are valid.
-These include `FunctionVariant` and `GeneFusion`.
 
 [relations.py](src/ga4gh/cat_vrs/relations.py) defines the relation codes,
 system URIs, and reusable `MappableConcept` constants used by recipe validators.
