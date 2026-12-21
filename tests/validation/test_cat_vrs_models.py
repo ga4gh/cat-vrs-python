@@ -350,3 +350,107 @@ def test_categorical_cnv(
         match="Must contain either a `CopyCountConstraint` or `CopyChangeConstraint`.",
     ):
         recipes.CategoricalCnv(**invalid_params)
+
+
+def _relation_with_metadata(relation: MappableConcept) -> MappableConcept:
+    """Return a copy of ``relation`` with extra optional fields set on the concept and
+    its ``primaryCoding``. The ``primaryCoding.code`` and ``primaryCoding.system`` stay
+    the same.
+    """
+    return MappableConcept(
+        name=relation.primaryCoding.code.root.replace("_", " "),
+        primaryCoding=Coding(
+            code=relation.primaryCoding.code,
+            system=relation.primaryCoding.system,
+            name=relation.primaryCoding.code.root.replace("_", " "),
+        ),
+    )
+
+
+def test_recipes_match_relations_by_code_and_system(members_and_name: dict):
+    """Test that recipe validators match required relations on
+    ``primaryCoding.code`` and ``primaryCoding.system`` only, so relations that
+    also carry optional fields (e.g. ``name``) are accepted.
+    """
+    # ProteinSequenceConsequence
+    params = deepcopy(members_and_name)
+    params["constraints"] = [
+        models.Constraint(
+            root=models.DefiningAlleleConstraint(
+                relations=[_relation_with_metadata(TRANSLATION_OF_RELATION)],
+                allele=DUMMY_ALLELE_IRI,
+            )
+        )
+    ]
+    psc = recipes.ProteinSequenceConsequence(**params)
+    assert psc.constraints[0].root.relations[0].name == "translation of"
+
+    # CanonicalAllele
+    params = deepcopy(members_and_name)
+    params["constraints"] = [
+        models.Constraint(
+            root=models.DefiningAlleleConstraint(
+                relations=[
+                    _relation_with_metadata(LIFTOVER_TO_RELATION),
+                    _relation_with_metadata(TRANSCRIBED_TO_RELATION),
+                ],
+                allele=DUMMY_ALLELE_IRI,
+            )
+        )
+    ]
+    assert recipes.CanonicalAllele(**params)
+
+    # CanonicalAllele: a relation with extra fields still counts toward the
+    # "exactly one" check
+    params = deepcopy(members_and_name)
+    params["constraints"] = [
+        models.Constraint(
+            root=models.DefiningAlleleConstraint(
+                relations=[
+                    LIFTOVER_TO_RELATION,
+                    _relation_with_metadata(LIFTOVER_TO_RELATION),
+                    TRANSCRIBED_TO_RELATION,
+                ],
+                allele=DUMMY_ALLELE_IRI,
+            )
+        )
+    ]
+    with pytest.raises(
+        ValueError,
+        match="Must contain exactly one relation where `primaryCoding.code` is 'liftover_to'.",
+    ):
+        recipes.CanonicalAllele(**params)
+
+    # CategoricalCnv
+    params = deepcopy(members_and_name)
+    params["constraints"] = [
+        models.Constraint(
+            root=models.DefiningLocationConstraint(
+                relations=[_relation_with_metadata(LIFTOVER_TO_RELATION)],
+                location="location.json#/1",
+                matchCharacteristic=MappableConcept(name="test"),
+            )
+        ),
+        models.Constraint(root=models.CopyChangeConstraint(copyChange="gain")),
+    ]
+    assert recipes.CategoricalCnv(**params)
+
+    # Same code under a different system is still rejected
+    params = deepcopy(members_and_name)
+    params["constraints"] = [
+        models.Constraint(
+            root=models.DefiningAlleleConstraint(
+                relations=[
+                    MappableConcept(
+                        primaryCoding=Coding(
+                            code=code("translation_of"),
+                            system="ga4gh-gkm-term:allele-relation",
+                        )
+                    )
+                ],
+                allele=DUMMY_ALLELE_IRI,
+            )
+        )
+    ]
+    with pytest.raises(ValueError, match="Unable to find at least one constraint"):
+        recipes.ProteinSequenceConsequence(**params)

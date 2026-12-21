@@ -22,6 +22,25 @@ from ga4gh.cat_vrs.relations import (
 from ga4gh.core.models import MappableConcept
 
 
+def _is_relation(relation: MappableConcept, required_relation: MappableConcept) -> bool:
+    """Check whether ``relation`` has the same ``primaryCoding.code`` and
+    ``primaryCoding.system`` as ``required_relation``
+
+    Other fields, such as ``name`` or ``primaryCoding.name``, are not compared.
+
+    :param relation: Relation to check
+    :param required_relation: Required relation to compare against
+    :return: ``True`` if the ``primaryCoding.code`` and ``primaryCoding.system``
+        match. Otherwise, ``False``
+    """
+    return (
+        relation.primaryCoding is not None
+        and relation.primaryCoding.code.root
+        == required_relation.primaryCoding.code.root
+        and relation.primaryCoding.system == required_relation.primaryCoding.system
+    )
+
+
 class ProteinSequenceConsequence(CategoricalVariant):
     """A change that occurs in a protein sequence as a result of genomic changes. Due to
     the degenerate nature of the genetic code, there are often several genomic changes
@@ -60,7 +79,11 @@ class ProteinSequenceConsequence(CategoricalVariant):
         if not any(
             isinstance(constraint.root, DefiningAlleleConstraint)
             and constraint.root.relations
-            and sum(1 for r in constraint.root.relations if r in required_relations)
+            and sum(
+                1
+                for r in constraint.root.relations
+                if any(_is_relation(r, rr) for rr in required_relations)
+            )
             == 1
             for constraint in v
         ):
@@ -114,7 +137,14 @@ class CanonicalAllele(CategoricalVariant):
             raise ValueError(err_msg)
 
         for required_relation in cls.required_relations():
-            if sum(1 for r in constraint.root.relations if r == required_relation) != 1:
+            if (
+                sum(
+                    1
+                    for r in constraint.root.relations
+                    if _is_relation(r, required_relation)
+                )
+                != 1
+            ):
                 err_msg = f"Must contain exactly one relation where `primaryCoding.code` is '{required_relation.primaryCoding.code.root}' and `primaryCoding.system` is '{required_relation.primaryCoding.system}'."
                 raise ValueError(err_msg)
 
@@ -165,7 +195,7 @@ class CategoricalCnv(CategoricalVariant):
             raise ValueError(err_msg)
 
         relations = defining_location.relations or []
-        if not any(r == LIFTOVER_TO_RELATION for r in relations):
+        if not any(_is_relation(r, LIFTOVER_TO_RELATION) for r in relations):
             err_msg = f"`DefiningLocationConstraint` found, but must contain {liftover_relation_missing_msg}"
             raise ValueError(err_msg)
 
